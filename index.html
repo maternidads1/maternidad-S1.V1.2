@@ -159,9 +159,16 @@
         </div>
       </div>
 
-      <div class="p-3.5 border-t border-slate-800 text-[11px] text-slate-400 space-y-1">
-        <p class="font-semibold text-slate-300">Almacenamiento y sincronización:</p>
-        <p>Guarda local en <code class="text-sky-300">localStorage</code> sin conexión y sincroniza en nube con <code class="text-sky-300">Firestore</code>.</p>
+      <div class="p-3.5 border-t border-slate-800 text-[11px] text-slate-400 space-y-2">
+        <div class="space-y-1">
+          <p class="font-semibold text-slate-300">Almacenamiento y sincronización:</p>
+          <p>Guarda local en <code class="text-sky-300">localStorage</code> sin conexión y sincroniza en nube con <code class="text-sky-300">Firestore</code>.</p>
+        </div>
+        <div class="pt-1 flex items-center justify-end">
+          <button type="button" id="btn-modo-admin" class="px-2 py-1 rounded-md text-[10px] font-bold text-slate-500 hover:text-slate-200 hover:bg-slate-800 transition">
+            🔒 Admin
+          </button>
+        </div>
       </div>
     </aside>
   </div>
@@ -470,6 +477,9 @@
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-admin-borrar-cierres" class="hidden px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold transition">
+              🗑 Borrar Todo el Historial
+            </button>
             <button type="button" id="btn-exportar-csv" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold transition">
               Exportar Cierres (CSV)
             </button>
@@ -538,7 +548,12 @@
         </form>
 
         <div class="pt-4 border-t border-slate-100 space-y-3">
-          <h3 class="text-sm font-extrabold text-slate-900 uppercase tracking-wider">Historial de Traslados</h3>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-900 uppercase tracking-wider">Historial de Traslados</h3>
+            <button type="button" id="btn-admin-borrar-traslados" class="hidden px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition">
+              🗑 Borrar Traslados
+            </button>
+          </div>
           <div class="overflow-x-auto">
             <table class="min-w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
@@ -574,11 +589,28 @@
     </section>
   </main>
 
+  <div id="modal-ver-cierre" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-[1px] overflow-y-auto p-3 sm:p-6">
+    <div class="max-w-[1280px] mx-auto bg-slate-100 rounded-2xl border border-slate-300 shadow-2xl overflow-hidden my-2">
+      <div class="bg-slate-900 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10">
+        <div>
+          <h3 id="modal-cierre-titulo" class="text-base sm:text-lg font-extrabold">Detalle de Inventario</h3>
+          <p id="modal-cierre-subtitulo" class="text-xs text-slate-300 mt-0.5"></p>
+        </div>
+        <button type="button" id="btn-cerrar-modal-cierre" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-extrabold border border-slate-700 transition">
+          Cerrar ✕
+        </button>
+      </div>
+      <div id="modal-cierre-contenido" class="p-4 sm:p-6 space-y-6"></div>
+    </div>
+  </div>
+
   <script>
     (function () {
       const NUM_SALAS = 12;
       const NUM_PARIDERAS = 88;
       const STORAGE_KEY = 'control_parideras_maternidad_v4';
+      const ADMIN_PIN = '2026';
+      let adminActivo = false;
 
       function crearEstadoInicial() {
         const pariderasPorSala = {};
@@ -1015,6 +1047,60 @@
         };
       }
 
+      function obtenerDatosSalaParaMaternidad(salaNombre) {
+        const m = calcularMetricasSala(salaNombre);
+        const pariderasActuales = [...(state.pariderasPorSala[salaNombre] || Array(NUM_PARIDERAS).fill(''))];
+
+        if (m.okCount > 0) {
+          return {
+            ...m,
+            parideras: pariderasActuales
+          };
+        }
+
+        const ultimoCierreSala = (state.cierres || []).find((c) => {
+          if (!c || c.esCorteMaternidad || c.sala !== salaNombre) return false;
+          if (m.tieneLote && c.loteActual && c.loteActual !== '—') {
+            return String(c.loteActual).trim().toLowerCase() === String(m.lote).trim().toLowerCase();
+          }
+          return true;
+        });
+
+        if (ultimoCierreSala) {
+          const pariderasSnap = Array.isArray(ultimoCierreSala.pariderasSnapshot)
+            ? [...ultimoCierreSala.pariderasSnapshot]
+            : Array(NUM_PARIDERAS).fill(0);
+          let okSnap = 0;
+          let vaciasSnap = 0;
+          for (let i = 0; i < NUM_PARIDERAS; i++) {
+            const raw = String(pariderasSnap[i] ?? '').trim();
+            const num = Number(raw);
+            if (raw === '' || Number.isNaN(num) || !Number.isInteger(num) || num < 0) {
+              vaciasSnap++;
+            } else {
+              okSnap++;
+            }
+          }
+          const totalLechonesSnap = Number(ultimoCierreSala.saldoConteo) || 0;
+          const diferenciaSnap = totalLechonesSnap - m.cantidadComparar;
+
+          return {
+            ...m,
+            totalLechones: totalLechonesSnap,
+            diferencia: diferenciaSnap,
+            okCount: okSnap,
+            vaciasCount: vaciasSnap,
+            parideras: pariderasSnap,
+            observacionCierre: ultimoCierreSala.observacion || ''
+          };
+        }
+
+        return {
+          ...m,
+          parideras: pariderasActuales
+        };
+      }
+
       function recalcularTodo() {
         const m = calcularMetricasSala(state.salaActiva);
 
@@ -1182,7 +1268,7 @@
         const activas = [];
         for (let i = 1; i <= NUM_SALAS; i++) {
           const salaNombre = `Sala ${i}`;
-          const m = calcularMetricasSala(salaNombre);
+          const m = obtenerDatosSalaParaMaternidad(salaNombre);
           if (m.tieneLote || m.totalLechones > 0) {
             activas.push(m);
           }
@@ -1247,7 +1333,7 @@
           esCorteMaternidad: true,
           salasSnapshot: activas.map((m) => ({
             ...m,
-            parideras: [...(state.pariderasPorSala[m.sala] || Array(NUM_PARIDERAS).fill(0))]
+            parideras: [...(m.parideras || Array(NUM_PARIDERAS).fill(0))]
           })),
           pariderasSnapshot: Array(NUM_PARIDERAS).fill(0)
         });
@@ -1468,7 +1554,7 @@
         const activas = [];
         for (let i = 1; i <= NUM_SALAS; i++) {
           const salaNombre = `Sala ${i}`;
-          const m = calcularMetricasSala(salaNombre);
+          const m = obtenerDatosSalaParaMaternidad(salaNombre);
           if (m.tieneLote || m.totalLechones > 0) {
             activas.push(m);
           }
@@ -1498,7 +1584,7 @@
               .filter((t) => t.origen === m.sala || t.destino === m.sala)
               .map((t) => `${t.origen} -> ${t.destino}: ${t.cantidad}`);
             const obs = trasladosSala.length ? `Traslados: ${trasladosSala.join(' | ')}` : '-';
-            return construirHojaSalaXml(m.sala, m, state.pariderasPorSala[m.sala], ahora, '', obs);
+            return construirHojaSalaXml(m.sala, m, m.parideras, ahora, '', obs);
           })
           .join('');
 
@@ -1711,6 +1797,289 @@
         mostrarToast(`Inventario registrado de ${cierre.sala} descargado.`, 'success');
       }
 
+      function construirHtmlGrillaSoloLectura(arrParideras) {
+        const arr = Array.isArray(arrParideras) ? arrParideras : Array(NUM_PARIDERAS).fill('');
+        const filas = 8;
+        const cols = 11;
+        const celdas = [];
+
+        for (let f = 0; f < filas; f++) {
+          const base = f * cols;
+          for (let c = cols; c >= 1; c--) {
+            const numParidera = base + c;
+            const idx = numParidera - 1;
+            const raw = String(arr[idx] ?? '').trim();
+            const esVacia = raw === '' || Number.isNaN(Number(raw)) || !Number.isInteger(Number(raw)) || Number(raw) < 0;
+            const num = esVacia ? null : Number(raw);
+
+            let cardClass = 'celda-paridera bg-slate-50 border-slate-300';
+            let badgeClass = 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-slate-200 text-slate-700';
+            let badgeText = '0';
+            let inputClass = 'celda-input border-slate-300 text-slate-700 bg-white';
+
+            if (esVacia) {
+              cardClass = 'celda-paridera bg-rose-50/70 border-rose-400';
+              badgeClass = 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-rose-600 text-white';
+              badgeText = 'VACÍA';
+              inputClass = 'celda-input border-rose-400 text-rose-800 bg-white';
+            } else if (num > 0) {
+              cardClass = 'celda-paridera bg-emerald-50/50 border-emerald-400';
+              badgeClass = 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800';
+              badgeText = 'OK';
+              inputClass = 'celda-input border-emerald-300 text-slate-900 bg-white';
+            }
+
+            celdas.push(`
+              <div class="${cardClass}">
+                <div class="flex items-center justify-end">
+                  <span class="${badgeClass}">${badgeText}</span>
+                </div>
+                <input type="text" readonly value="${escapeHtml(esVacia ? '' : String(num))}" class="${inputClass} cursor-default" />
+              </div>
+            `);
+          }
+        }
+
+        return `<div class="grilla-parideras">${celdas.join('')}</div>`;
+      }
+
+      function construirBloqueSalaModal(tituloSala, lote, nv, mtl, comparar, fisico, diferencia, parideras, observacion) {
+        const difNum = Number(diferencia) || 0;
+        const difFmt = difNum > 0 ? `+${difNum}` : String(difNum);
+        const badgeDifClass =
+          difNum === 0
+            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+            : difNum < 0
+            ? 'bg-rose-100 text-rose-800 border-rose-300'
+            : 'bg-amber-100 text-amber-800 border-amber-300';
+        const diagTexto =
+          difNum === 0
+            ? 'Sin novedades'
+            : difNum < 0
+            ? `Faltan ${Math.abs(difNum)} lechones vs registrado`
+            : `Sobran ${difNum} lechones vs registrado`;
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <h4 class="text-base font-extrabold text-slate-900">${escapeHtml(tituloSala)}</h4>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-slate-900 text-white">
+                  ${escapeHtml(String(tituloSala).toUpperCase())} · LOTE: ${escapeHtml(lote || '—')}
+                </span>
+              </div>
+              <span class="px-3 py-1 rounded-full text-xs font-extrabold border ${badgeDifClass}">
+                Diferencia: ${difFmt} · ${diagTexto}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-600">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-sm bg-emerald-600 inline-block"></span> Con lechones (&gt;0)
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-sm bg-slate-400 inline-block"></span> Cero (0)
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-sm bg-rose-600 inline-block"></span> Vacía / Sin dato
+              </span>
+            </div>
+
+            ${construirHtmlGrillaSoloLectura(parideras)}
+
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-slate-100">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-[11px] font-bold uppercase text-slate-500">Nacidos Vivos</p>
+                <p class="text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums">${Number(nv) || 0}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-[11px] font-bold uppercase text-slate-500">Mortalidad</p>
+                <p class="text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums">${Number(mtl) || 0}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-[11px] font-bold uppercase text-slate-500">Cantidad Registrada</p>
+                <p class="text-lg font-extrabold text-sky-700 mt-0.5 tabular-nums">${Number(comparar) || 0}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-900 text-white">
+                <p class="text-[11px] font-bold uppercase text-slate-300">Total Lechones</p>
+                <p class="text-lg font-extrabold text-white mt-0.5 tabular-nums">${Number(fisico) || 0}</p>
+              </div>
+              <div class="p-3 rounded-xl border ${badgeDifClass}">
+                <p class="text-[11px] font-bold uppercase">Diferencia</p>
+                <p class="text-lg font-black mt-0.5 tabular-nums">${difFmt}</p>
+              </div>
+            </div>
+
+            ${observacion && observacion !== '—' ? `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                <span class="font-extrabold text-slate-900">Novedades / Observaciones:</span> ${escapeHtml(observacion)}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      function abrirModalVerCierre(idx) {
+        const cierre = state.cierres[idx];
+        const modal = document.getElementById('modal-ver-cierre');
+        const tituloEl = document.getElementById('modal-cierre-titulo');
+        const subtituloEl = document.getElementById('modal-cierre-subtitulo');
+        const contenidoEl = document.getElementById('modal-cierre-contenido');
+        if (!cierre || !modal || !contenidoEl) return;
+
+        if (tituloEl) {
+          tituloEl.textContent = `${cierre.sala} · Lote: ${cierre.loteActual || '—'}`;
+        }
+        if (subtituloEl) {
+          subtituloEl.textContent = `Fecha: ${cierre.fechaHora || '—'} · Realizado por: ${cierre.responsable || '—'}`;
+        }
+
+        if (cierre.esCorteMaternidad && Array.isArray(cierre.salasSnapshot) && cierre.salasSnapshot.length) {
+          const bloquesSalas = cierre.salasSnapshot
+            .map((m) =>
+              construirBloqueSalaModal(
+                m.sala,
+                m.lote,
+                m.nv,
+                m.mtl,
+                m.cantidadComparar,
+                m.totalLechones,
+                m.diferencia,
+                m.parideras || Array(NUM_PARIDERAS).fill(0),
+                m.observacionCierre || ''
+              )
+            )
+            .join('');
+
+          const filasResumen = cierre.salasSnapshot
+            .map((m) => {
+              const d = Number(m.diferencia) || 0;
+              const dFmt = d > 0 ? `+${d}` : String(d);
+              const dClass = d === 0 ? 'text-emerald-700' : (d < 0 ? 'text-rose-700' : 'text-amber-700');
+              const nov = d === 0 ? 'Sin novedades' : (d < 0 ? `Faltan ${Math.abs(d)}` : `Sobran ${d}`);
+              return `
+                <tr class="border-b border-slate-100">
+                  <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(m.sala)}</td>
+                  <td class="py-2 px-3 font-semibold text-slate-700">${escapeHtml(m.lote || '—')}</td>
+                  <td class="py-2 px-3 text-right font-bold tabular-nums">${Number(m.nv) || 0}</td>
+                  <td class="py-2 px-3 text-right font-bold tabular-nums">${Number(m.mtl) || 0}</td>
+                  <td class="py-2 px-3 text-right font-extrabold text-sky-700 tabular-nums">${Number(m.cantidadComparar) || 0}</td>
+                  <td class="py-2 px-3 text-right font-black text-slate-900 tabular-nums">${Number(m.totalLechones) || 0}</td>
+                  <td class="py-2 px-3 text-right font-extrabold tabular-nums ${dClass}">${dFmt}</td>
+                  <td class="py-2 px-3 text-xs font-semibold text-slate-700">${nov}${m.observacionCierre && m.observacionCierre !== '—' ? ` · ${escapeHtml(m.observacionCierre)}` : ''}</td>
+                </tr>
+              `;
+            })
+            .join('');
+
+          const difTotal = Number(cierre.diferencia) || 0;
+          const difTotalFmt = difTotal > 0 ? `+${difTotal}` : String(difTotal);
+          const difTotalBadge =
+            difTotal === 0
+              ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+              : difTotal < 0
+              ? 'bg-rose-100 text-rose-800 border-rose-300'
+              : 'bg-amber-100 text-amber-800 border-amber-300';
+          const novedadTotal =
+            difTotal === 0
+              ? 'Inventario de Maternidad cuadrado sin diferencias.'
+              : difTotal < 0
+              ? `Faltan ${Math.abs(difTotal)} lechones en total vs inventario registrado.`
+              : `Sobran ${difTotal} lechones en total vs inventario registrado.`;
+
+          const resumenMaternidad = `
+            <div class="bg-white rounded-2xl border-2 border-slate-900 shadow-sm p-4 sm:p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <div>
+                  <h4 class="text-base sm:text-lg font-black text-slate-900">Resumen Total de Maternidad</h4>
+                  <p class="text-xs text-slate-500">Consolidado de ${cierre.salasSnapshot.length} sala(s) · Diferencias y Novedades</p>
+                </div>
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold border ${difTotalBadge}">
+                  Diferencia Total: ${difTotalFmt}
+                </span>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="min-w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 font-extrabold uppercase text-[11px]">
+                      <th class="py-2 px-3">Sala</th>
+                      <th class="py-2 px-3">Lote</th>
+                      <th class="py-2 px-3 text-right">NV</th>
+                      <th class="py-2 px-3 text-right">MTL</th>
+                      <th class="py-2 px-3 text-right">Registrado</th>
+                      <th class="py-2 px-3 text-right">Físico</th>
+                      <th class="py-2 px-3 text-right">Diferencia</th>
+                      <th class="py-2 px-3">Novedades</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${filasResumen}
+                    <tr class="bg-slate-900 text-white font-extrabold">
+                      <td class="py-2.5 px-3">TOTAL MATERNIDAD</td>
+                      <td class="py-2.5 px-3 text-xs">${cierre.salasSnapshot.length} salas</td>
+                      <td class="py-2.5 px-3 text-right tabular-nums">${Number(cierre.nv) || 0}</td>
+                      <td class="py-2.5 px-3 text-right tabular-nums">${Number(cierre.mtl) || 0}</td>
+                      <td class="py-2.5 px-3 text-right tabular-nums">${Number(cierre.cantidadComparar) || 0}</td>
+                      <td class="py-2.5 px-3 text-right tabular-nums">${Number(cierre.saldoConteo) || 0}</td>
+                      <td class="py-2.5 px-3 text-right tabular-nums">${difTotalFmt}</td>
+                      <td class="py-2.5 px-3 text-xs">${escapeHtml(cierre.estado || '')}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="p-3.5 rounded-xl border ${difTotalBadge} text-xs sm:text-sm space-y-1">
+                <p class="font-extrabold">Novedad General: ${novedadTotal}</p>
+                <p class="font-semibold">Observaciones / Traslados: ${escapeHtml(cierre.observacion || '—')}</p>
+              </div>
+            </div>
+          `;
+
+          contenidoEl.innerHTML = bloquesSalas + resumenMaternidad;
+        } else {
+          const pariderasSnap = Array.isArray(cierre.pariderasSnapshot)
+            ? cierre.pariderasSnapshot
+            : Array(NUM_PARIDERAS).fill('');
+          contenidoEl.innerHTML = construirBloqueSalaModal(
+            cierre.sala,
+            cierre.loteActual,
+            cierre.nv,
+            cierre.mtl,
+            cierre.cantidadComparar,
+            cierre.saldoConteo,
+            cierre.diferencia,
+            pariderasSnap,
+            cierre.observacion || '—'
+          );
+        }
+
+        modal.classList.remove('hidden');
+      }
+
+      function cerrarModalVerCierre() {
+        const modal = document.getElementById('modal-ver-cierre');
+        if (modal) modal.classList.add('hidden');
+      }
+
+      function actualizarUIAdmin() {
+        const btnAdmin = document.getElementById('btn-modo-admin');
+        const btnBorrarCierres = document.getElementById('btn-admin-borrar-cierres');
+        const btnBorrarTraslados = document.getElementById('btn-admin-borrar-traslados');
+
+        if (btnAdmin) {
+          btnAdmin.textContent = adminActivo ? '🔓 Salir Admin' : '🔒 Admin';
+          btnAdmin.className = adminActivo
+            ? 'px-2 py-1 rounded-md text-[10px] font-extrabold text-amber-300 bg-slate-800 hover:bg-slate-700 transition'
+            : 'px-2 py-1 rounded-md text-[10px] font-bold text-slate-500 hover:text-slate-200 hover:bg-slate-800 transition';
+        }
+        if (btnBorrarCierres) btnBorrarCierres.classList.toggle('hidden', !adminActivo);
+        if (btnBorrarTraslados) btnBorrarTraslados.classList.toggle('hidden', !adminActivo);
+
+        renderizarHistorial();
+        renderizarTraslados();
+      }
+
       function exportarCierresCSV() {
         if (!state.cierres.length) {
           mostrarToast('No hay cierres para exportar.', 'warning');
@@ -1814,6 +2183,10 @@
                 ? 'bg-rose-50 text-rose-800 border-rose-200'
                 : 'bg-amber-50 text-amber-800 border-amber-200';
 
+            const btnEliminarAdmin = adminActivo
+              ? `<button type="button" data-action="eliminar-cierre" data-idx="${idx}" title="Eliminar registro" class="px-2 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">🗑</button>`
+              : '';
+
             return `
               <tr class="hover:bg-slate-50/80 transition">
                 <td class="py-2.5 px-3 whitespace-nowrap text-xs font-semibold text-slate-700">${escapeHtml(c.fechaHora)}</td>
@@ -1832,9 +2205,15 @@
                 </td>
                 <td class="py-2.5 px-3 text-xs text-slate-600 max-w-xs">${escapeHtml(c.observacion || '—')}</td>
                 <td class="py-2.5 px-3 text-center whitespace-nowrap">
-                  <button type="button" data-action="descargar-cierre" data-idx="${idx}" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
-                    ⬇ .xls
-                  </button>
+                  <div class="inline-flex items-center gap-1.5">
+                    <button type="button" data-action="ver-cierre" data-idx="${idx}" title="Ver inventario" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">
+                      👁
+                    </button>
+                    <button type="button" data-action="descargar-cierre" data-idx="${idx}" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                      ⬇ .xls
+                    </button>
+                    ${btnEliminarAdmin}
+                  </div>
                 </td>
               </tr>
             `;
@@ -1858,14 +2237,19 @@
         }
 
         tbody.innerHTML = state.traslados
-          .map((t) => `
+          .map((t, idx) => `
             <tr class="hover:bg-slate-50/80 transition">
               <td class="py-2.5 px-3 whitespace-nowrap text-xs font-semibold text-slate-700">${escapeHtml(t.fechaHora)}</td>
               <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-900">${escapeHtml(t.responsable || '—')}</td>
               <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-800">${escapeHtml(t.origen)}</td>
               <td class="py-2.5 px-3 whitespace-nowrap font-bold text-sky-700">${escapeHtml(t.destino)}</td>
               <td class="py-2.5 px-3 text-right font-extrabold text-slate-900 tabular-nums">${Number(t.cantidad) || 0}</td>
-              <td class="py-2.5 px-3 text-xs text-slate-600">${escapeHtml(t.motivo || '—')}</td>
+              <td class="py-2.5 px-3 text-xs text-slate-600">
+                <div class="flex items-center justify-between gap-2">
+                  <span>${escapeHtml(t.motivo || '—')}</span>
+                  ${adminActivo ? `<button type="button" data-action="eliminar-traslado" data-idx="${idx}" title="Eliminar traslado" class="px-2 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold transition">🗑</button>` : ''}
+                </div>
+              </td>
             </tr>
           `)
           .join('');
@@ -1951,6 +2335,59 @@
         btnCerrar?.addEventListener('click', cerrarMenu);
         backdrop?.addEventListener('click', (e) => {
           if (e.target === backdrop) cerrarMenu();
+        });
+
+        document.getElementById('btn-cerrar-modal-cierre')?.addEventListener('click', cerrarModalVerCierre);
+        document.getElementById('modal-ver-cierre')?.addEventListener('click', (e) => {
+          if (e.target.id === 'modal-ver-cierre') cerrarModalVerCierre();
+        });
+
+        document.getElementById('btn-modo-admin')?.addEventListener('click', () => {
+          if (adminActivo) {
+            adminActivo = false;
+            actualizarUIAdmin();
+            mostrarToast('Modo administrador desactivado.', 'info');
+            cerrarMenu();
+            return;
+          }
+          const clave = prompt('Ingresa la clave de administrador:');
+          if (clave === null) return;
+          if (clave === ADMIN_PIN) {
+            adminActivo = true;
+            actualizarUIAdmin();
+            mostrarToast('Modo administrador activado.', 'success');
+            cerrarMenu();
+          } else {
+            mostrarToast('Clave incorrecta.', 'error');
+          }
+        });
+
+        document.getElementById('btn-admin-borrar-cierres')?.addEventListener('click', () => {
+          if (!adminActivo) return;
+          if (!state.cierres.length) {
+            mostrarToast('El historial ya está vacío.', 'info');
+            return;
+          }
+          if (!confirm('¿Seguro que deseas borrar TODO el historial de cierres? Esta acción no se puede deshacer.')) return;
+          state.cierres = [];
+          guardarEstado();
+          recalcularTodo();
+          renderizarHistorial();
+          mostrarToast('Historial de cierres borrado.', 'success');
+        });
+
+        document.getElementById('btn-admin-borrar-traslados')?.addEventListener('click', () => {
+          if (!adminActivo) return;
+          if (!state.traslados.length) {
+            mostrarToast('El historial de traslados ya está vacío.', 'info');
+            return;
+          }
+          if (!confirm('¿Seguro que deseas borrar TODO el historial de traslados?')) return;
+          state.traslados = [];
+          guardarEstado();
+          recalcularTodo();
+          renderizarTraslados();
+          mostrarToast('Historial de traslados borrado.', 'success');
         });
 
         document.querySelectorAll('.nav-view-btn').forEach((btn) => {
@@ -2176,10 +2613,37 @@
         });
 
         document.getElementById('historial-cierres-tbody')?.addEventListener('click', (e) => {
-          const btn = e.target.closest('button[data-action="descargar-cierre"][data-idx]');
+          const btn = e.target.closest('button[data-action][data-idx]');
           if (!btn) return;
+          const action = btn.dataset.action;
           const idx = parseInt(btn.dataset.idx || '-1', 10);
-          if (idx >= 0) descargarCierreHistorialXLS(idx);
+          if (idx < 0) return;
+
+          if (action === 'descargar-cierre') {
+            descargarCierreHistorialXLS(idx);
+          } else if (action === 'ver-cierre') {
+            abrirModalVerCierre(idx);
+          } else if (action === 'eliminar-cierre' && adminActivo) {
+            if (!confirm('¿Eliminar este cierre del historial?')) return;
+            state.cierres.splice(idx, 1);
+            guardarEstado();
+            recalcularTodo();
+            renderizarHistorial();
+            mostrarToast('Cierre eliminado del historial.', 'info');
+          }
+        });
+
+        document.getElementById('historial-traslados-tbody')?.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action="eliminar-traslado"][data-idx]');
+          if (!btn || !adminActivo) return;
+          const idx = parseInt(btn.dataset.idx || '-1', 10);
+          if (idx < 0) return;
+          if (!confirm('¿Eliminar este traslado del historial?')) return;
+          state.traslados.splice(idx, 1);
+          guardarEstado();
+          recalcularTodo();
+          renderizarTraslados();
+          mostrarToast('Traslado eliminado.', 'info');
         });
 
         document.getElementById('lista-lotes-config')?.addEventListener('click', (e) => {
