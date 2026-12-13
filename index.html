@@ -496,8 +496,8 @@
                 <th class="py-2.5 px-3">Lote</th>
                 <th class="py-2.5 px-3 text-right">NV</th>
                 <th class="py-2.5 px-3 text-right">MTL</th>
-                <th class="py-2.5 px-3 text-right">A Comparar (NV-MTL)</th>
-                <th class="py-2.5 px-3 text-right">Saldo Físico</th>
+                <th class="py-2.5 px-3 text-right">Inv.Sistema (NV-MTL)</th>
+                <th class="py-2.5 px-3 text-right">Inv.Físico</th>
                 <th class="py-2.5 px-3 text-right">Diferencia</th>
                 <th class="py-2.5 px-3">Estado</th>
                 <th class="py-2.5 px-3">Observaciones</th>
@@ -1393,8 +1393,8 @@
                 <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Lote</Data></Cell>
                 <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">NV</Data></Cell>
                 <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">MTL</Data></Cell>
-                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">A Comparar</Data></Cell>
-                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Total Físico</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Inv.Sistema</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Inv.Fisico</Data></Cell>
                 <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Diferencia</Data></Cell>
                 <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Responsable</Data></Cell>
                 <Cell ss:MergeAcross="2" ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Observación / Traslados</Data></Cell>
@@ -1633,8 +1633,8 @@
                 <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Lote</Data></Cell>
                 <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">NV</Data></Cell>
                 <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">MTL</Data></Cell>
-                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">A Comparar</Data></Cell>
-                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Total Físico</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Inv.Sistema</Data></Cell>
+                <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Inv.Fisico</Data></Cell>
                 <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Diferencia</Data></Cell>
                 <Cell ss:MergeAcross="2" ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Observaciones</Data></Cell>
               </Row>
@@ -1748,8 +1748,8 @@
                   <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Lote</Data></Cell>
                   <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">NV</Data></Cell>
                   <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">MTL</Data></Cell>
-                  <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">A Comparar</Data></Cell>
-                  <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Total Físico</Data></Cell>
+                  <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Inv.Sistema</Data></Cell>
+                  <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Inv.Físico</Data></Cell>
                   <Cell ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Diferencia</Data></Cell>
                   <Cell ss:MergeAcross="2" ss:StyleID="EncabezadoAzul"><Data ss:Type="String">Observaciones</Data></Cell>
                 </Row>
@@ -2092,8 +2092,8 @@
           'Lote',
           'NV',
           'MTL',
-          'A Comparar (NV-MTL)',
-          'Saldo Conteo / Fisico',
+          'Inv.Sistema (NV-MTL)',
+          'Inv.Fisico',
           'Diferencia',
           'Estado',
           'Observacion'
@@ -2273,7 +2273,7 @@
                   <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700">Sin lote</span>
                 </div>
                 <p class="text-xs text-slate-500">
-                  Parideras diligenciadas: <strong>${m.okCount} / ${NUM_PARIDERAS}</strong> · Total físico: <strong>${m.totalLechones}</strong>
+                  Parideras diligenciadas: <strong>${m.okCount} / ${NUM_PARIDERAS}</strong> · Inv.Fisico: <strong>${m.totalLechones}</strong>
                 </p>
                 <p class="text-[11px] text-slate-400">
                   Puedes crear su lote desde <em>2. Subir Inventario / Lote</em>.
@@ -2289,7 +2289,7 @@
                 </div>
                 <div class="text-xs text-slate-600 space-y-0.5">
                   <p>NV inicial: <strong>${Number(lote.nvInicial ?? lote.nv) || 0}</strong> · NV actual: <strong>${Number(lote.nv) || 0}</strong></p>
-                  <p>MTL acumulado: <strong>${Number(lote.mtl) || 0}</strong> · A comparar: <strong>${m.cantidadComparar}</strong></p>
+                  <p>MTL acumulado: <strong>${Number(lote.mtl) || 0}</strong> · Inv.Sistema: <strong>${m.cantidadComparar}</strong></p>
                   <p class="text-[11px] text-slate-400">Registrado: ${escapeHtml(lote.creadoEn || '—')}</p>
                 </div>
                 <div class="space-y-2 pt-1 border-t border-slate-100">
