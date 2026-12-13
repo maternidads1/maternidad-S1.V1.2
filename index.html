@@ -962,14 +962,18 @@
 
         for (let f = 0; f < filas; f++) {
           const base = f * cols;
-          for (let c = cols; c >= 1; c--) {
+          for (let c = 1; c <= cols; c++) {
             const numParidera = base + c;
             const idx = numParidera - 1;
             const valorActual = arr[idx] ?? '';
 
             const card = document.createElement('div');
             const topRow = document.createElement('div');
-            topRow.className = 'flex items-center justify-end';
+            topRow.className = 'flex items-center justify-between mb-1';
+
+            const numLabel = document.createElement('span');
+            numLabel.className = 'text-[10px] font-bold text-slate-400 tabular-nums select-none';
+            numLabel.textContent = String(numParidera);
 
             const badge = document.createElement('span');
             const input = document.createElement('input');
@@ -977,7 +981,7 @@
             input.min = '0';
             input.step = '1';
             input.value = valorActual;
-            input.setAttribute('aria-label', `Paridera ${idx + 1}`);
+            input.setAttribute('aria-label', `Paridera ${numParidera}`);
 
             aplicarEstiloCelda(card, input, badge, valorActual);
 
@@ -993,6 +997,7 @@
               recalcularTodo();
             });
 
+            topRow.appendChild(numLabel);
             topRow.appendChild(badge);
             card.appendChild(topRow);
             card.appendChild(input);
@@ -1805,7 +1810,7 @@
 
         for (let f = 0; f < filas; f++) {
           const base = f * cols;
-          for (let c = cols; c >= 1; c--) {
+          for (let c = 1; c <= cols; c++) {
             const numParidera = base + c;
             const idx = numParidera - 1;
             const raw = String(arr[idx] ?? '').trim();
@@ -1831,7 +1836,8 @@
 
             celdas.push(`
               <div class="${cardClass}">
-                <div class="flex items-center justify-end">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[10px] font-bold text-slate-400 tabular-nums select-none">${numParidera}</span>
                   <span class="${badgeClass}">${badgeText}</span>
                 </div>
                 <input type="text" readonly value="${escapeHtml(esVacia ? '' : String(num))}" class="${inputClass} cursor-default" />
